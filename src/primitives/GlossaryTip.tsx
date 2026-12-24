@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../cn"
+import { useTipOpen } from "./useTipOpen"
 import type { GlossaryEntry } from "../models/glossary"
 
 export type GlossaryTone = "red" | "amber" | "green" | "muted"
@@ -34,15 +35,11 @@ interface Props {
 /** Portal-positioned "i" tooltip for glossary concepts — survives scroll and
     overflow:hidden contexts that defeat ordinary CSS bubbles. */
 export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, children }: Props) {
-  const [open, setOpen] = useState(false)
+  const { open, show, hide, click, mouse, root: rootRef, bubble: tooltipRef } = useTipOpen()
   const [position, setPosition] = useState<{ top: number; left: number; maxWidth: number } | null>(null)
   const id = useId()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rootRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const triggerRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tooltipRef = useRef<any>(null)
 
   function updatePosition() {
     const trigger = triggerRef.current
@@ -63,24 +60,10 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
     if (!open) return
     updatePosition()
     const rafId = window.requestAnimationFrame(updatePosition)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const onPointerDown = (e: any) => {
-      if (!rootRef.current?.contains(e.target) && !tooltipRef.current?.contains(e.target)) setOpen(false)
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const onKey = (e: any) => {
-      if (e.key === "Escape") setOpen(false)
-    }
-    document.addEventListener("mousedown", onPointerDown)
-    document.addEventListener("touchstart", onPointerDown)
-    document.addEventListener("keydown", onKey)
     document.addEventListener("scroll", updatePosition, true)
     window.addEventListener("resize", updatePosition)
     return () => {
       window.cancelAnimationFrame(rafId)
-      document.removeEventListener("mousedown", onPointerDown)
-      document.removeEventListener("touchstart", onPointerDown)
-      document.removeEventListener("keydown", onKey)
       document.removeEventListener("scroll", updatePosition, true)
       window.removeEventListener("resize", updatePosition)
     }
@@ -97,13 +80,13 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
     <span
       ref={rootRef}
       className={cn("ui-helptip", className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={(e) => {
-        if (!keepOpen(e.relatedTarget)) setOpen(false)
+      onPointerEnter={mouse(show)}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && !keepOpen(e.relatedTarget)) hide()
       }}
-      onFocus={() => setOpen(true)}
+      onFocus={() => show()}
       onBlur={(e) => {
-        if (!rootRef.current?.contains(e.relatedTarget)) setOpen(false)
+        if (!rootRef.current?.contains(e.relatedTarget)) hide()
       }}
     >
       <button
@@ -117,7 +100,7 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
-          setOpen((v) => !v)
+          click()
         }}
       >
         {children ?? "i"}
@@ -130,9 +113,9 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
             id={id}
             role="tooltip"
             className="ui-tip-bubble"
-            onMouseEnter={() => setOpen(true)}
-            onMouseLeave={(e) => {
-              if (!keepOpen(e.relatedTarget)) setOpen(false)
+            onPointerEnter={mouse(show)}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse" && !keepOpen(e.relatedTarget)) hide()
             }}
             style={{
               top: position?.top ?? 8,
