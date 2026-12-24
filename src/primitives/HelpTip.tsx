@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
+import { useTipOpen } from "./useTipOpen"
 
 interface Props {
   /** The help content. Keep it one or two short sentences. */
@@ -7,18 +8,18 @@ interface Props {
 
 /** A small "?" that reveals help text on hover or keyboard focus. */
 export function HelpTip({ children }: Props) {
-  const [open, setOpen] = useState(false)
+  const { open, show, hide, click, mouse } = useTipOpen()
   return (
     <span className="ui-helptip">
       <button
         type="button"
         aria-label="Help"
         className="ui-helptip-btn"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen((v) => !v)}
+        onPointerEnter={mouse(show)}
+        onPointerLeave={mouse(hide)}
+        onFocus={() => show()}
+        onBlur={() => hide()}
+        onClick={() => click()}
       >
         ?
       </button>

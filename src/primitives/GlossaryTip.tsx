@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../cn"
+import { useTipOpen } from "./useTipOpen"
 import type { GlossaryEntry } from "../models/glossary"
 
 export type GlossaryTone = "red" | "amber" | "green" | "muted"
@@ -34,7 +35,7 @@ interface Props {
 /** Portal-positioned "i" tooltip for glossary concepts — survives scroll and
     overflow:hidden contexts that defeat ordinary CSS bubbles. */
 export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, children }: Props) {
-  const [open, setOpen] = useState(false)
+  const { open, show, hide, click, mouse } = useTipOpen()
   const [position, setPosition] = useState<{ top: number; left: number; maxWidth: number } | null>(null)
   const id = useId()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,11 +66,11 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
     const rafId = window.requestAnimationFrame(updatePosition)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const onPointerDown = (e: any) => {
-      if (!rootRef.current?.contains(e.target) && !tooltipRef.current?.contains(e.target)) setOpen(false)
+      if (!rootRef.current?.contains(e.target) && !tooltipRef.current?.contains(e.target)) hide()
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const onKey = (e: any) => {
-      if (e.key === "Escape") setOpen(false)
+      if (e.key === "Escape") hide()
     }
     document.addEventListener("mousedown", onPointerDown)
     document.addEventListener("touchstart", onPointerDown)
@@ -97,13 +98,13 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
     <span
       ref={rootRef}
       className={cn("ui-helptip", className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={(e) => {
-        if (!keepOpen(e.relatedTarget)) setOpen(false)
+      onPointerEnter={mouse(show)}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && !keepOpen(e.relatedTarget)) hide()
       }}
-      onFocus={() => setOpen(true)}
+      onFocus={() => show()}
       onBlur={(e) => {
-        if (!rootRef.current?.contains(e.relatedTarget)) setOpen(false)
+        if (!rootRef.current?.contains(e.relatedTarget)) hide()
       }}
     >
       <button
@@ -117,7 +118,7 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
-          setOpen((v) => !v)
+          click()
         }}
       >
         {children ?? "i"}
@@ -130,9 +131,9 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
             id={id}
             role="tooltip"
             className="ui-tip-bubble"
-            onMouseEnter={() => setOpen(true)}
-            onMouseLeave={(e) => {
-              if (!keepOpen(e.relatedTarget)) setOpen(false)
+            onPointerEnter={mouse(show)}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse" && !keepOpen(e.relatedTarget)) hide()
             }}
             style={{
               top: position?.top ?? 8,
