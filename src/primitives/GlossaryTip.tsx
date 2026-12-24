@@ -35,15 +35,11 @@ interface Props {
 /** Portal-positioned "i" tooltip for glossary concepts — survives scroll and
     overflow:hidden contexts that defeat ordinary CSS bubbles. */
 export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, children }: Props) {
-  const { open, show, hide, click, mouse } = useTipOpen()
+  const { open, show, hide, click, mouse, root: rootRef, bubble: tooltipRef } = useTipOpen()
   const [position, setPosition] = useState<{ top: number; left: number; maxWidth: number } | null>(null)
   const id = useId()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rootRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const triggerRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tooltipRef = useRef<any>(null)
 
   function updatePosition() {
     const trigger = triggerRef.current
@@ -64,24 +60,10 @@ export function GlossaryTip({ hint, tone, note, maxWidth = 300, className, child
     if (!open) return
     updatePosition()
     const rafId = window.requestAnimationFrame(updatePosition)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const onPointerDown = (e: any) => {
-      if (!rootRef.current?.contains(e.target) && !tooltipRef.current?.contains(e.target)) hide()
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const onKey = (e: any) => {
-      if (e.key === "Escape") hide()
-    }
-    document.addEventListener("mousedown", onPointerDown)
-    document.addEventListener("touchstart", onPointerDown)
-    document.addEventListener("keydown", onKey)
     document.addEventListener("scroll", updatePosition, true)
     window.addEventListener("resize", updatePosition)
     return () => {
       window.cancelAnimationFrame(rafId)
-      document.removeEventListener("mousedown", onPointerDown)
-      document.removeEventListener("touchstart", onPointerDown)
-      document.removeEventListener("keydown", onKey)
       document.removeEventListener("scroll", updatePosition, true)
       window.removeEventListener("resize", updatePosition)
     }

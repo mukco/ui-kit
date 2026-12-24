@@ -8,9 +8,9 @@ interface Props {
 
 /** A small "?" that reveals help text on hover or keyboard focus. */
 export function HelpTip({ children }: Props) {
-  const { open, show, hide, click, mouse } = useTipOpen()
+  const { open, show, hide, click, mouse, root } = useTipOpen()
   return (
-    <span className="ui-helptip">
+    <span ref={root} className="ui-helptip">
       <button
         type="button"
         aria-label="Help"
