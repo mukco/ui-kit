@@ -1,13 +1,13 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { cn } from "../cn";
-import { sportsIdentity } from "./config";
+import { useSportsIdentity } from "./config";
 import { TeamIcon } from "./TeamIcon";
 /**
  * Team crest + name, linked when the app configured teamHref; plain text
  * otherwise.
  */
 export function TeamLink({ teamId, name, size = 18, textClassName, className }) {
-    const identity = sportsIdentity();
+    const identity = useSportsIdentity();
     const href = teamId == null ? undefined : identity.teamHref?.(teamId);
     const face = _jsx(TeamIcon, { teamId: teamId, size: size, name: typeof name === "string" ? name : null });
     const label = textClassName ? _jsx("span", { className: textClassName, children: name }) : name;

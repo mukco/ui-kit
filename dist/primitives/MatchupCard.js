@@ -1,13 +1,13 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
 import { cn } from "../cn";
-import { sportsIdentity } from "../sports/config";
+import { useSportsIdentity } from "../sports/config";
 function Side({ side, linked }) {
     // A logo URL that 404s has to fall back to initials, not to an empty circle.
     // Hiding the <img> on error is not enough — there is nothing behind it.
     const [broken, setBroken] = useState(false);
     const showImage = !!side.logoUrl && !broken;
-    const identity = sportsIdentity();
+    const identity = useSportsIdentity();
     const href = !linked ? undefined : side.href ?? (side.teamId != null ? identity.teamHref?.(side.teamId) : undefined);
     const body = (_jsxs(_Fragment, { children: [_jsx("span", { className: "ui-matchup-logo", "aria-hidden": "true", children: showImage ? (_jsx("img", { src: side.logoUrl, alt: "", onError: () => setBroken(true) })) : (side.name.slice(0, 2).toUpperCase()) }), _jsx("span", { className: "ui-matchup-name", children: side.name }), side.record != null && _jsx("span", { className: "ui-matchup-record", children: side.record })] }));
     if (!href)

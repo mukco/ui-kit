@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react"
 import { cn } from "../cn"
 import { Avatar } from "../primitives/Avatar"
-import { sportsIdentity, type PlayerId } from "./config"
+import { useSportsIdentity, type PlayerId } from "./config"
 
 interface Props {
   /** The player. An id links; a name alone resolves via resolvePlayer if configured. */
@@ -80,7 +80,7 @@ export function PlayerLink({
   live = false,
   href: hrefOverride,
 }: Props) {
-  const identity = sportsIdentity()
+  const identity = useSportsIdentity()
   const [resolved, setResolved] = useState<PlayerId | null>(null)
 
   const name = player.name ?? null

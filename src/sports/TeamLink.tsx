@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "../cn"
-import { sportsIdentity } from "./config"
+import { useSportsIdentity } from "./config"
 import { TeamIcon } from "./TeamIcon"
 
 interface Props {
@@ -28,7 +28,7 @@ interface Props {
  * otherwise.
  */
 export function TeamLink({ teamId, name, size = 18, textClassName, className }: Props) {
-  const identity = sportsIdentity()
+  const identity = useSportsIdentity()
   const href = teamId == null ? undefined : identity.teamHref?.(teamId)
   const face = <TeamIcon teamId={teamId} size={size} name={typeof name === "string" ? name : null} />
   const label = textClassName ? <span className={textClassName}>{name}</span> : name

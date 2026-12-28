@@ -1,6 +1,6 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { sportsIdentity } from "../sports/config";
+import { useSportsIdentity } from "../sports/config";
 import { PlayerLink } from "../sports/PlayerLink";
 import { extractCandidates, matchKey } from "../sports/playerNames";
 import { cn } from "../cn";
@@ -17,7 +17,7 @@ function renderWithNumbers(text, keyPrefix) {
     links. Pass `players` (the entities already in scope) for deterministic
     linking; without it, only `links` apply. */
 export function AutoLinkedText({ text, players = null, renderPlayerLink, playerHref, wrapPlayer, links = [], className, resolveFromProse = false, avatarSize = 16, }) {
-    const identity = sportsIdentity();
+    const identity = useSportsIdentity();
     const [proseIds, setProseIds] = useState({});
     // Open mode. Only runs when there is no known set to link by membership in.
     // Prose extraction runs even when a known set was passed. It used to be

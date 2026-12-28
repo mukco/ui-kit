@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { cn } from "../cn"
 import { SectionLabel } from "../primitives/SectionLabel"
-import { sportsIdentity } from "../sports/config"
+import { useSportsIdentity } from "../sports/config"
 
 /**
  * The dashboard panel, its rows, and the two-column split.
@@ -70,8 +70,8 @@ export function PanelRow({
   className?: string
 }) {
   const cls = cn("ui-panelrow", stack && "ui-panelrow--stack", href && "ui-panelrow--link", className)
+  const identity = useSportsIdentity()
   if (!href) return <div className={cls}>{children}</div>
-  const identity = sportsIdentity()
   return identity.link ? (
     identity.link({ href, className: cls, children })
   ) : (

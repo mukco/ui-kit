@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react"
-import { sportsIdentity, type PlayerId } from "../sports/config"
+import { useSportsIdentity, type PlayerId } from "../sports/config"
 import { PlayerLink } from "../sports/PlayerLink"
 import { extractCandidates, matchKey } from "../sports/playerNames"
 import { cn } from "../cn"
@@ -76,7 +76,7 @@ export function AutoLinkedText({
   resolveFromProse = false,
   avatarSize = 16,
 }: Props) {
-  const identity = sportsIdentity()
+  const identity = useSportsIdentity()
   const [proseIds, setProseIds] = useState<Record<string, PlayerId>>({})
 
   // Open mode. Only runs when there is no known set to link by membership in.
