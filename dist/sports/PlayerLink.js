@@ -2,7 +2,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useEffect, useState } from "react";
 import { cn } from "../cn";
 import { Avatar } from "../primitives/Avatar";
-import { sportsIdentity } from "./config";
+import { useSportsIdentity } from "./config";
 /**
  * Player identity line: headshot + name, linked to the player's page when the
  * app configured playerHref. With no id but a name, resolves once.
@@ -15,7 +15,7 @@ import { sportsIdentity } from "./config";
  * implementation rather than the kit growing a query library.
  */
 export function PlayerLink({ player, size = 28, photoSize, avatarOnly = false, resolveName, className, imageClassName, textClassName, stopPropagation = false, wrap, photoVariant, live = false, href: hrefOverride, }) {
-    const identity = sportsIdentity();
+    const identity = useSportsIdentity();
     const [resolved, setResolved] = useState(null);
     const name = player.name ?? null;
     const lookupName = resolveName ?? name;

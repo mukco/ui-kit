@@ -1,7 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { cn } from "../cn";
 import { SectionLabel } from "../primitives/SectionLabel";
-import { sportsIdentity } from "../sports/config";
+import { useSportsIdentity } from "../sports/config";
 /**
  * The dashboard panel, its rows, and the two-column split.
  *
@@ -37,9 +37,9 @@ export function PanelRow({ href,
     for its own layout class on a shared row. */
 stack = false, children, className, }) {
     const cls = cn("ui-panelrow", stack && "ui-panelrow--stack", href && "ui-panelrow--link", className);
+    const identity = useSportsIdentity();
     if (!href)
         return _jsx("div", { className: cls, children: children });
-    const identity = sportsIdentity();
     return identity.link ? (identity.link({ href, className: cls, children })) : (_jsx("a", { className: cls, href: href, children: children }));
 }
 /**

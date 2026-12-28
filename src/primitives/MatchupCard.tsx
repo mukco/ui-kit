@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { ReactNode } from "react"
 import { cn } from "../cn"
-import { sportsIdentity } from "../sports/config"
+import { useSportsIdentity } from "../sports/config"
 
 export interface MatchupSide {
   name: string
@@ -62,7 +62,7 @@ function Side({ side, linked }: { side: MatchupSide; linked: boolean }) {
   const [broken, setBroken] = useState(false)
   const showImage = !!side.logoUrl && !broken
 
-  const identity = sportsIdentity()
+  const identity = useSportsIdentity()
   const href = !linked ? undefined : side.href ?? (side.teamId != null ? identity.teamHref?.(side.teamId) : undefined)
   const body = (
     <>

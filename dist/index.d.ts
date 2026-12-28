@@ -113,7 +113,7 @@ export { RunComparison } from "./models/RunComparison";
 export type { ComparisonRun } from "./models/RunComparison";
 export { RunHistory } from "./models/RunHistory";
 export type { MlRun } from "./models/RunHistory";
-export { configureSports, sportsIdentity } from "./sports/config";
+export { configureSports, sportsIdentity, SportsSection, useSportsIdentity } from "./sports/config";
 export type { PlayerId, SportsIdentity } from "./sports/config";
 export { PlayerLink } from "./sports/PlayerLink";
 export { TeamIcon } from "./sports/TeamIcon";

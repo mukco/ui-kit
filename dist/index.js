@@ -85,7 +85,7 @@ export { PredActualChart } from "./models/PredActualChart";
 export { RunComparison } from "./models/RunComparison";
 export { RunHistory } from "./models/RunHistory";
 // Sports identity
-export { configureSports, sportsIdentity } from "./sports/config";
+export { configureSports, sportsIdentity, SportsSection, useSportsIdentity } from "./sports/config";
 export { PlayerLink } from "./sports/PlayerLink";
 export { TeamIcon } from "./sports/TeamIcon";
 export { TeamLink } from "./sports/TeamLink";

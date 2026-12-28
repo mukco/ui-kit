@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { sportsIdentity } from "./config"
+import { useSportsIdentity } from "./config"
 
 interface Props {
   /** Absent or null → the fallback renders. A row whose team could not be
@@ -20,7 +20,7 @@ interface Props {
 
 /** A team's crest from the app-configured logoUrl, with an initials fallback. */
 export function TeamIcon({ teamId, size = 20, name, tint }: Props) {
-  const identity = sportsIdentity()
+  const identity = useSportsIdentity()
   // logoUrl is a template, not a lookup — it produces a URL for any teamId
   // whether or not that crest exists on the CDN. This used to hide the <img>
   // on error, which left a hole the size of an icon in a row of clean ones.
