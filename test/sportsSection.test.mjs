@@ -19,12 +19,14 @@ const out = await build({
       export { renderToStaticMarkup } from "react-dom/server"
       export { configureSports, SportsSection } from "${process.cwd()}/dist/sports/config"
       export { TeamIcon } from "${process.cwd()}/dist/sports/TeamIcon"
-      export { TeamLink } from "${process.cwd()}/dist/sports/TeamLink"` : null),
+      export { TeamLink } from "${process.cwd()}/dist/sports/TeamLink"
+      export { PlayerLink } from "${process.cwd()}/dist/sports/PlayerLink"
+      export { PanelRow } from "${process.cwd()}/dist/panels/Panel"` : null),
   }],
 })
 const file = join(mkdtempSync(join(tmpdir(), "kit-")), "bundle.mjs")
 writeFileSync(file, out.output[0].code)
-const { h, renderToStaticMarkup, configureSports, SportsSection, TeamIcon, TeamLink } =
+const { h, renderToStaticMarkup, configureSports, SportsSection, TeamIcon, TeamLink, PlayerLink, PanelRow } =
   await import(pathToFileURL(file).href)
 
 const nfl = { photoUrl: () => "", logoUrl: (id) => `/nfl/${id}.png`, teamHref: (id) => `/nfl/team/${id}` }
@@ -39,4 +41,14 @@ test("a section draws and links its own sport, and the rest of the page the app'
   assert.equal(order[0], "/nba/6.png")
   assert.ok(order.includes("/nfl/6.png") && order.includes("/nfl/team/6"))
   assert.ok(order.at(-1).startsWith("/nba/"))
+})
+
+test("links go through the section's own router link, nested or not, and an app without sections is as it was", () => {
+  const via = (sport) => ({ ...nfl, playerHref: (id) => `/${sport}/player/${id}`, link: ({ href, children }) => h("a", { href, "data-via": sport }, children) })
+  configureSports({ playerHref: (id) => `/app/player/${id}`, link: ({ href, children }) => h("a", { href, "data-via": "app" }, children) })
+  const both = () => [h(PanelRow, { key: 1, href: "/x" }, "row"), h(PlayerLink, { key: 2, player: { id: 7, name: "A" } })]
+  const seen = (node) => [...renderToStaticMarkup(node).matchAll(/data-via="(\w+)"/g)].map((m) => m[1])
+  assert.deepEqual(seen(h("div", null, both())), ["app", "app"])
+  assert.deepEqual(seen(h(SportsSection, { identity: via("nfl") }, both())), ["nfl", "nfl"])
+  assert.deepEqual(seen(h(SportsSection, { identity: via("nfl") }, h(SportsSection, { identity: via("mlb") }, both()), both())), ["mlb", "mlb", "nfl", "nfl"])
 })
