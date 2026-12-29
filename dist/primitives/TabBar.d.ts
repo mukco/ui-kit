@@ -1,5 +1,5 @@
-import { type ReactNode } from "react";
-import type { PixelIcon } from "./Pixel";
+import { type ComponentType, type ReactNode } from "react";
+import { type PixelIcon } from "./Pixel";
 /**
  * The phone tab bar for the Phosphor skin: the app's places along the foot of
  * the screen. Always rendered; ui-kit/phosphor.css shows it only under
@@ -18,6 +18,12 @@ export interface TabBarTab {
     to: string;
     label: string;
     Icon: PixelIcon;
+    /** The icon outside Phosphor, for an app that shows this bar in its light
+     *  and dark themes too. Without one, `Icon` in every theme. */
+    LineIcon?: ComponentType<{
+        className?: string;
+        "aria-hidden"?: boolean | "true" | "false";
+    }>;
     /** Path prefixes that light this tab ("/" matches only the root). */
     match: string[];
 }
