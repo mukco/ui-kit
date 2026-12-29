@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { MoreHorizontal } from "pixelarticons/react"
-import type { PixelIcon } from "./Pixel"
+import { Skin, type PixelIcon } from "./Pixel"
 import { fitTabs, moreSections, shownTabs } from "./tabFit"
 
 /**
@@ -21,6 +21,9 @@ export interface TabBarTab {
   to: string
   label: string
   Icon: PixelIcon
+  /** The icon outside Phosphor, for an app that shows this bar in its light
+   *  and dark themes too. Without one, `Icon` in every theme. */
+  LineIcon?: ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
   /** Path prefixes that light this tab ("/" matches only the root). */
   match: string[]
 }
@@ -57,6 +60,22 @@ interface Measure { widths: number[]; moreWidth: number; room: number; gap: numb
 const same = (a: Measure | null, b: Measure) =>
   !!a && a.room === b.room && a.gap === b.gap && a.moreWidth === b.moreWidth &&
   a.widths.length === b.widths.length && a.widths.every((w, i) => w === b.widths[i])
+
+function TabIcon({ tab: { Icon, LineIcon } }: { tab: TabBarTab }) {
+  const px = <Icon className="ph-tab-icon" aria-hidden="true" />
+  return LineIcon ? <Skin px={px}><LineIcon className="ph-tab-icon" aria-hidden="true" /></Skin> : px
+}
+
+/** More's dots: round once the tabs have line icons to sit beside. */
+function MoreIcon({ line }: { line: boolean }) {
+  const px = <MoreHorizontal className="ph-tab-icon" aria-hidden="true" />
+  if (!line) return px
+  return (
+    <Skin px={px}>
+      <svg className="ph-tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+    </Skin>
+  )
+}
 
 export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, overflowHeading = "Sections" }: TabBarProps) {
   const [open, setOpen] = useState(false)
@@ -110,6 +129,7 @@ export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, o
   const hereIdx = tabs.findIndex((t) => t.match.some((p) => under(pathname, p)))
   const extra = (more?.items ?? []).filter((i) => !tabs.some((t) => t.to === i.to))
   const alwaysMore = !!more
+  const line = tabs.some((t) => t.LineIcon)
   const count = m && m.widths.length === tabs.length ? fitTabs({ ...m, here: hereIdx, alwaysMore }) : tabs.length
   const shownIdx = shownTabs(tabs.length, count, hereIdx)
   const overflow = tabs.filter((_, i) => !shownIdx.includes(i))
@@ -130,13 +150,13 @@ export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, o
               // While More's sheet is open only More is framed; the page's tab
               // keeps aria-current, which is still true.
               <button key={t.to} type="button" className={`ph-tab${here && !open ? " ph-tab--here" : ""}`} aria-current={here ? "page" : undefined} onClick={() => go(t.to)}>
-                <t.Icon className="ph-tab-icon" aria-hidden="true" /><span className="ph-tab-label">{t.label}</span>
+                <TabIcon tab={t} /><span className="ph-tab-label">{t.label}</span>
               </button>
             )
           })}
           {hasMore && (
             <button type="button" className={`ph-tab ph-tab--more${moreActive ? " ph-tab--here" : ""}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
-              <MoreHorizontal className="ph-tab-icon" aria-hidden="true" /><span className="ph-tab-label">More</span>
+              <MoreIcon line={line} /><span className="ph-tab-label">More</span>
             </button>
           )}
         </div>
@@ -144,9 +164,9 @@ export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, o
             label needs, whichever tabs are showing. */}
         <div className="ph-tabbar-ruler" ref={ruler} aria-hidden="true">
           {tabs.map((t) => (
-            <span key={t.to} className="ph-tab"><t.Icon className="ph-tab-icon" /><span className="ph-tab-label">{t.label}</span></span>
+            <span key={t.to} className="ph-tab"><TabIcon tab={t} /><span className="ph-tab-label">{t.label}</span></span>
           ))}
-          <span className="ph-tab"><MoreHorizontal className="ph-tab-icon" /><span className="ph-tab-label">More</span></span>
+          <span className="ph-tab"><MoreIcon line={line} /><span className="ph-tab-label">More</span></span>
         </div>
       </nav>
       {hasMore && open && (
