@@ -786,7 +786,7 @@ export function FloatingAssistant({
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages])
+  }, [messages, pending])
 
   useEffect(() => {
     if (minimized) return
@@ -854,18 +854,19 @@ export function FloatingAssistant({
       ? { ...contextOverride, ...mentionContext }
       : { ...context, ...mentionContext }
 
+    // Shown the moment it is sent: an answer can take a minute or more, and
+    // until it came the question was nowhere on screen.
+    setMessages((prev: any) => [...prev, { role: "user", text }])
     setPending(true)
     try {
       const data = await onAsk(text, finalContext, history)
       setMessages((prev: any) => [
         ...prev,
-        { role: "user", text },
         { role: "assistant", text: data.answer, tools: data.tools || [], charts: data.charts || [] },
       ])
     } catch (error: any) {
       setMessages((prev: any) => [
         ...prev,
-        { role: "user", text },
         { role: "assistant", text: `Sorry, I hit an error: ${error?.message ?? "unknown error"}` },
       ])
     } finally {
