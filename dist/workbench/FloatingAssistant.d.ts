@@ -9,6 +9,8 @@ export declare function panelGeometry({ position, width, height, available, inse
     maxWidth: string;
     maxHeight: string;
 };
+export declare function closeCutOff(messages: any[]): any[];
+export declare function answeredHistory(messages: any[]): any[];
 /**
  * Where the phone sheet goes. With the keyboard up it fills what the keyboard
  * leaves visible (`available`, from the top of the visual viewport, which iOS

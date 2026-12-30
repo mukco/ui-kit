@@ -57,13 +57,33 @@ function genId() {
 function blankSession(welcome) {
     return { id: genId(), title: null, messages: [{ role: "assistant", text: welcome, welcome: true }], createdAt: Date.now() };
 }
+const CUT_OFF = "This answer was cut off when the page closed.";
+// A question is kept from the moment it is sent, so a page closed while its
+// answer was being written comes back with a question and nothing under it.
+export function closeCutOff(messages) {
+    return messages[messages.length - 1]?.role === "user"
+        ? [...messages, { role: "assistant", text: CUT_OFF, cutOff: true }]
+        : messages;
+}
+// What goes along with the next question: the welcome is not part of the
+// conversation, and neither is a question that never got its answer.
+export function answeredHistory(messages) {
+    return messages.filter((m, i) => {
+        if (m.welcome || m.cutOff)
+            return false;
+        if (m.role !== "user")
+            return true;
+        const next = messages[i + 1];
+        return next?.role === "assistant" && !next.cutOff;
+    });
+}
 function loadSessions(prefix, welcome) {
     try {
         const raw = localStorage.getItem(`${prefix}-sessions`);
         if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0)
-                return parsed;
+                return parsed.map((s) => ({ ...s, messages: closeCutOff(s.messages ?? []) }));
         }
         // Migrate an app's old single-history format, if it shipped one under this prefix.
         const oldRaw = localStorage.getItem(`${prefix}-history`);
@@ -373,13 +393,16 @@ function extractSqlFromMessage(m) {
     const match = m.text?.match(/```sql\s*([\s\S]+?)```/);
     return match ? match[1].trim() : null;
 }
-function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox }) {
+function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox, onAskAgain }) {
     const extractedSql = useMemo(() => extractSqlFromMessage(m), [m]);
     const hasText = (m.text ?? "").trim().length > 0;
     const hasCharts = m.charts?.length > 0;
     const hasTools = m.tools?.length > 0;
-    const showActions = hasText && (Boolean(extractedSql && onOpenSandbox) || Boolean(messageActions));
-    return (_jsxs(_Fragment, { children: [hasText && (_jsx("div", { className: "ui-fa-bubble-assistant", children: renderMarkdown ? renderMarkdown(m.text) : _jsx("div", { className: "ui-fa-plaintext", children: m.text }) })), !hasText && !hasCharts && hasTools && (_jsxs("div", { className: "ui-fa-bubble-tools", children: ["Used ", m.tools.length, " tool", m.tools.length !== 1 ? "s" : ""] })), showActions && (_jsxs("div", { className: "ui-fa-msg-actions", children: [extractedSql && onOpenSandbox && (_jsx("button", { type: "button", onClick: () => onOpenSandbox(extractedSql), className: "ui-fa-loadsql-btn", children: "Load in Sandbox \u2197" })), messageActions?.(m)] })), hasCharts && (_jsx("div", { className: "ui-fa-charts", children: m.charts.map((chart, i) => (_jsx("div", { className: "ui-fa-chart-card", children: renderChart ? renderChart(chart) : (chart.title ?? chart.type ?? "Chart") }, i))) })), hasTools && (_jsxs("details", { className: "ui-fa-tools", open: !hasText, children: [_jsxs("summary", { className: "ui-fa-tools-summary", children: ["Tools used (", m.tools.length, ")"] }), _jsx("div", { className: "ui-fa-tools-list", children: m.tools.map((t, i) => (_jsx("div", { className: "ui-fa-tool-row", children: t.tool }, i))) })] }))] }));
+    // The app's own buttons go on answers, not on the greeting or a note.
+    const ownActions = m.welcome || m.cutOff ? undefined : messageActions;
+    const askAgain = m.cutOff && onAskAgain;
+    const showActions = hasText && Boolean((extractedSql && onOpenSandbox) || ownActions || askAgain);
+    return (_jsxs(_Fragment, { children: [hasText && (_jsx("div", { className: "ui-fa-bubble-assistant", children: renderMarkdown ? renderMarkdown(m.text) : _jsx("div", { className: "ui-fa-plaintext", children: m.text }) })), !hasText && !hasCharts && hasTools && (_jsxs("div", { className: "ui-fa-bubble-tools", children: ["Used ", m.tools.length, " tool", m.tools.length !== 1 ? "s" : ""] })), showActions && (_jsxs("div", { className: "ui-fa-msg-actions", children: [extractedSql && onOpenSandbox && (_jsx("button", { type: "button", onClick: () => onOpenSandbox(extractedSql), className: "ui-fa-loadsql-btn", children: "Load in Sandbox \u2197" })), askAgain && (_jsx("button", { type: "button", onClick: onAskAgain, className: "ui-fa-loadsql-btn ui-hit", children: "Ask again" })), ownActions?.(m)] })), hasCharts && (_jsx("div", { className: "ui-fa-charts", children: m.charts.map((chart, i) => (_jsx("div", { className: "ui-fa-chart-card", children: renderChart ? renderChart(chart) : (chart.title ?? chart.type ?? "Chart") }, i))) })), hasTools && (_jsxs("details", { className: "ui-fa-tools", open: !hasText, children: [_jsxs("summary", { className: "ui-fa-tools-summary", children: ["Tools used (", m.tools.length, ")"] }), _jsx("div", { className: "ui-fa-tools-list", children: m.tools.map((t, i) => (_jsx("div", { className: "ui-fa-tool-row", children: t.tool }, i))) })] }))] }));
 }
 // The bubble steps aside while the page scrolls down (it sat over the right
 // edge of every card on a phone) and comes back on the way up.
@@ -585,7 +608,7 @@ export function FloatingAssistant({ pathname, deriveContext, onAsk, title = "Ass
         if (scrollRef.current) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
         }
-    }, [messages]);
+    }, [messages, pending]);
     useEffect(() => {
         if (minimized)
             return;
@@ -637,7 +660,7 @@ export function FloatingAssistant({ pathname, deriveContext, onAsk, title = "Ass
         };
     }, [width, height]);
     async function submitQuestion({ text, mentions, contextOverride }) {
-        const history = messages.filter((m) => !m.welcome);
+        const history = answeredHistory(messages);
         const mentionEntries = (mentions || []).map((m) => ({ id: m.id, name: m.name, kind: m.kind }));
         const mentionContext = {};
         if (mentionEntries.length > 0)
@@ -645,25 +668,34 @@ export function FloatingAssistant({ pathname, deriveContext, onAsk, title = "Ass
         const finalContext = contextOverride
             ? { ...contextOverride, ...mentionContext }
             : { ...context, ...mentionContext };
+        // Shown the moment it is sent: an answer can take a minute or more, and
+        // until it came the question was nowhere on screen.
+        setMessages((prev) => [...prev, { role: "user", text }]);
         setPending(true);
         try {
             const data = await onAsk(text, finalContext, history);
             setMessages((prev) => [
                 ...prev,
-                { role: "user", text },
                 { role: "assistant", text: data.answer, tools: data.tools || [], charts: data.charts || [] },
             ]);
         }
         catch (error) {
             setMessages((prev) => [
                 ...prev,
-                { role: "user", text },
                 { role: "assistant", text: `Sorry, I hit an error: ${error?.message ?? "unknown error"}` },
             ]);
         }
         finally {
             setPending(false);
         }
+    }
+    // The question above a cut-off note, asked again in their place.
+    function askAgain(note) {
+        const text = messages[note - 1]?.text;
+        if (!text)
+            return;
+        setMessages((prev) => prev.filter((_, i) => i !== note && i !== note - 1));
+        submitQuestion({ text, mentions: [] });
     }
     useEffect(() => {
         if (!autoAsk)
@@ -746,7 +778,7 @@ export function FloatingAssistant({ pathname, deriveContext, onAsk, title = "Ass
                                                     setActiveId(fresh.id);
                                                     setSessionPanel(false);
                                                 }
-                                            }, className: "ui-fa-session-delall", children: "Delete all chats" }) }))] }))] }), _jsxs("div", { ref: scrollRef, className: "ui-fa-messages", children: [messages.map((m, idx) => (_jsx("div", { className: `ui-fa-msg-row ui-fa-msg-row--${m.role === "user" ? "user" : "assistant"}`, children: m.role === "user" ? (_jsx("div", { className: "ui-fa-bubble-user", children: renderMarkdown ? renderMarkdown(m.text) : _jsx("div", { className: "ui-fa-plaintext", children: m.text }) })) : (_jsx(AssistantMessage, { m: m, renderMarkdown: renderMarkdown, renderChart: renderChart, messageActions: messageActions, onOpenSandbox: onOpenSandbox })) }, idx))), pending && (_jsx("div", { className: "ui-fa-thinking", children: "Thinking..." })), _jsx("div", { ref: bottomRef })] }), _jsx(AssistantComposer, { onSubmit: submitQuestion, isPending: pending, prefill: composerPrefill, onPrefillConsumed: () => setComposerPrefill(null), mentionSearch: mentionSearch, 
+                                            }, className: "ui-fa-session-delall", children: "Delete all chats" }) }))] }))] }), _jsxs("div", { ref: scrollRef, className: "ui-fa-messages", children: [messages.map((m, idx) => (_jsx("div", { className: `ui-fa-msg-row ui-fa-msg-row--${m.role === "user" ? "user" : "assistant"}`, children: m.role === "user" ? (_jsx("div", { className: "ui-fa-bubble-user", children: renderMarkdown ? renderMarkdown(m.text) : _jsx("div", { className: "ui-fa-plaintext", children: m.text }) })) : (_jsx(AssistantMessage, { m: m, renderMarkdown: renderMarkdown, renderChart: renderChart, messageActions: messageActions, onOpenSandbox: onOpenSandbox, onAskAgain: pending ? undefined : () => askAgain(idx) })) }, idx))), pending && (_jsx("div", { className: "ui-fa-thinking", children: "Thinking..." })), _jsx("div", { ref: bottomRef })] }), _jsx(AssistantComposer, { onSubmit: submitQuestion, isPending: pending, prefill: composerPrefill, onPrefillConsumed: () => setComposerPrefill(null), mentionSearch: mentionSearch, 
                         // A phone's composer is about 25 characters wide; the long form was
                         // cut to "Ask about this page… Use @ t".
                         placeholder: mobile ? (mentionSearch ? "Ask, or @ to mention" : "Ask about this page") : mentionSearch ? "Ask about this page… Use @ to mention" : "Ask about this page…" })] })] }));
