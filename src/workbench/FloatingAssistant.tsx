@@ -65,12 +65,33 @@ function blankSession(welcome: string) {
   return { id: genId(), title: null, messages: [{ role: "assistant", text: welcome, welcome: true }], createdAt: Date.now() }
 }
 
+const CUT_OFF = "This answer was cut off when the page closed."
+
+// A question is kept from the moment it is sent, so a page closed while its
+// answer was being written comes back with a question and nothing under it.
+export function closeCutOff(messages: any[]) {
+  return messages[messages.length - 1]?.role === "user"
+    ? [...messages, { role: "assistant", text: CUT_OFF, cutOff: true }]
+    : messages
+}
+
+// What goes along with the next question: the welcome is not part of the
+// conversation, and neither is a question that never got its answer.
+export function answeredHistory(messages: any[]) {
+  return messages.filter((m, i) => {
+    if (m.welcome || m.cutOff) return false
+    if (m.role !== "user") return true
+    const next = messages[i + 1]
+    return next?.role === "assistant" && !next.cutOff
+  })
+}
+
 function loadSessions(prefix: string, welcome: string) {
   try {
     const raw = localStorage.getItem(`${prefix}-sessions`)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map((s: any) => ({ ...s, messages: closeCutOff(s.messages ?? []) }))
     }
     // Migrate an app's old single-history format, if it shipped one under this prefix.
     const oldRaw = localStorage.getItem(`${prefix}-history`)
@@ -441,12 +462,15 @@ function extractSqlFromMessage(m: any) {
   return match ? match[1].trim() : null
 }
 
-function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox }: any) {
+function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox, onAskAgain }: any) {
   const extractedSql = useMemo(() => extractSqlFromMessage(m), [m])
   const hasText = (m.text ?? "").trim().length > 0
   const hasCharts = m.charts?.length > 0
   const hasTools = m.tools?.length > 0
-  const showActions = hasText && (Boolean(extractedSql && onOpenSandbox) || Boolean(messageActions))
+  // The app's own buttons go on answers, not on the greeting or a note.
+  const ownActions = m.welcome || m.cutOff ? undefined : messageActions
+  const askAgain = m.cutOff && onAskAgain
+  const showActions = hasText && Boolean((extractedSql && onOpenSandbox) || ownActions || askAgain)
 
   return (
     <>
@@ -471,7 +495,12 @@ function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOp
               Load in Sandbox ↗
             </button>
           )}
-          {messageActions?.(m)}
+          {askAgain && (
+            <button type="button" onClick={onAskAgain} className="ui-fa-loadsql-btn ui-hit">
+              Ask again
+            </button>
+          )}
+          {ownActions?.(m)}
         </div>
       )}
       {hasCharts && (
@@ -786,7 +815,7 @@ export function FloatingAssistant({
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages])
+  }, [messages, pending])
 
   useEffect(() => {
     if (minimized) return
@@ -844,7 +873,7 @@ export function FloatingAssistant({
   }, [width, height])
 
   async function submitQuestion({ text, mentions, contextOverride }: any) {
-    const history = messages.filter((m: any) => !m.welcome)
+    const history = answeredHistory(messages)
 
     const mentionEntries = (mentions || []).map((m: any) => ({ id: m.id, name: m.name, kind: m.kind }))
     const mentionContext: Record<string, any> = {}
@@ -854,23 +883,32 @@ export function FloatingAssistant({
       ? { ...contextOverride, ...mentionContext }
       : { ...context, ...mentionContext }
 
+    // Shown the moment it is sent: an answer can take a minute or more, and
+    // until it came the question was nowhere on screen.
+    setMessages((prev: any) => [...prev, { role: "user", text }])
     setPending(true)
     try {
       const data = await onAsk(text, finalContext, history)
       setMessages((prev: any) => [
         ...prev,
-        { role: "user", text },
         { role: "assistant", text: data.answer, tools: data.tools || [], charts: data.charts || [] },
       ])
     } catch (error: any) {
       setMessages((prev: any) => [
         ...prev,
-        { role: "user", text },
         { role: "assistant", text: `Sorry, I hit an error: ${error?.message ?? "unknown error"}` },
       ])
     } finally {
       setPending(false)
     }
+  }
+
+  // The question above a cut-off note, asked again in their place.
+  function askAgain(note: number) {
+    const text = messages[note - 1]?.text
+    if (!text) return
+    setMessages((prev: any) => prev.filter((_: any, i: number) => i !== note && i !== note - 1))
+    submitQuestion({ text, mentions: [] })
   }
 
   useEffect(() => {
@@ -1130,6 +1168,7 @@ export function FloatingAssistant({
                 renderChart={renderChart}
                 messageActions={messageActions}
                 onOpenSandbox={onOpenSandbox}
+                onAskAgain={pending ? undefined : () => askAgain(idx)}
               />
             )}
           </div>
