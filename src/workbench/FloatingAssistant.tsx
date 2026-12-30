@@ -65,12 +65,33 @@ function blankSession(welcome: string) {
   return { id: genId(), title: null, messages: [{ role: "assistant", text: welcome, welcome: true }], createdAt: Date.now() }
 }
 
+const CUT_OFF = "This answer was cut off when the page closed. Ask again to get it."
+
+// A question is kept from the moment it is sent, so a page closed while its
+// answer was being written comes back with a question and nothing under it.
+export function closeCutOff(messages: any[]) {
+  return messages[messages.length - 1]?.role === "user"
+    ? [...messages, { role: "assistant", text: CUT_OFF, cutOff: true }]
+    : messages
+}
+
+// What goes along with the next question: the welcome is not part of the
+// conversation, and neither is a question that never got its answer.
+export function answeredHistory(messages: any[]) {
+  return messages.filter((m, i) => {
+    if (m.welcome || m.cutOff) return false
+    if (m.role !== "user") return true
+    const next = messages[i + 1]
+    return next?.role === "assistant" && !next.cutOff
+  })
+}
+
 function loadSessions(prefix: string, welcome: string) {
   try {
     const raw = localStorage.getItem(`${prefix}-sessions`)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map((s: any) => ({ ...s, messages: closeCutOff(s.messages ?? []) }))
     }
     // Migrate an app's old single-history format, if it shipped one under this prefix.
     const oldRaw = localStorage.getItem(`${prefix}-history`)
@@ -844,7 +865,7 @@ export function FloatingAssistant({
   }, [width, height])
 
   async function submitQuestion({ text, mentions, contextOverride }: any) {
-    const history = messages.filter((m: any) => !m.welcome)
+    const history = answeredHistory(messages)
 
     const mentionEntries = (mentions || []).map((m: any) => ({ id: m.id, name: m.name, kind: m.kind }))
     const mentionContext: Record<string, any> = {}
