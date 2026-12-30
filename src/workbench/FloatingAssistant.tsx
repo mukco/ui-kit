@@ -65,7 +65,7 @@ function blankSession(welcome: string) {
   return { id: genId(), title: null, messages: [{ role: "assistant", text: welcome, welcome: true }], createdAt: Date.now() }
 }
 
-const CUT_OFF = "This answer was cut off when the page closed. Ask again to get it."
+const CUT_OFF = "This answer was cut off when the page closed."
 
 // A question is kept from the moment it is sent, so a page closed while its
 // answer was being written comes back with a question and nothing under it.
@@ -462,12 +462,15 @@ function extractSqlFromMessage(m: any) {
   return match ? match[1].trim() : null
 }
 
-function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox }: any) {
+function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOpenSandbox, onAskAgain }: any) {
   const extractedSql = useMemo(() => extractSqlFromMessage(m), [m])
   const hasText = (m.text ?? "").trim().length > 0
   const hasCharts = m.charts?.length > 0
   const hasTools = m.tools?.length > 0
-  const showActions = hasText && (Boolean(extractedSql && onOpenSandbox) || Boolean(messageActions))
+  // The app's own buttons go on answers, not on the greeting or a note.
+  const ownActions = m.welcome || m.cutOff ? undefined : messageActions
+  const askAgain = m.cutOff && onAskAgain
+  const showActions = hasText && Boolean((extractedSql && onOpenSandbox) || ownActions || askAgain)
 
   return (
     <>
@@ -492,7 +495,12 @@ function AssistantMessage({ m, renderMarkdown, renderChart, messageActions, onOp
               Load in Sandbox ↗
             </button>
           )}
-          {messageActions?.(m)}
+          {askAgain && (
+            <button type="button" onClick={onAskAgain} className="ui-fa-loadsql-btn ui-hit">
+              Ask again
+            </button>
+          )}
+          {ownActions?.(m)}
         </div>
       )}
       {hasCharts && (
@@ -895,6 +903,14 @@ export function FloatingAssistant({
     }
   }
 
+  // The question above a cut-off note, asked again in their place.
+  function askAgain(note: number) {
+    const text = messages[note - 1]?.text
+    if (!text) return
+    setMessages((prev: any) => prev.filter((_: any, i: number) => i !== note && i !== note - 1))
+    submitQuestion({ text, mentions: [] })
+  }
+
   useEffect(() => {
     if (!autoAsk) return
     setMinimized(false)
@@ -1152,6 +1168,7 @@ export function FloatingAssistant({
                 renderChart={renderChart}
                 messageActions={messageActions}
                 onOpenSandbox={onOpenSandbox}
+                onAskAgain={pending ? undefined : () => askAgain(idx)}
               />
             )}
           </div>
