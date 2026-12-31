@@ -11,7 +11,9 @@ let lastScroll = 0
 let touching = false
 let listening = false
 
-const typing = () => document.activeElement?.matches?.("input, textarea, select, [contenteditable='true']") ?? false
+// What brings the keyboard up. A ticked checkbox keeps the focus and doesn't.
+const TYPES = "textarea, [contenteditable]:not([contenteditable='false']), input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])"
+const typing = () => document.activeElement?.matches?.(TYPES) ?? false
 
 function listen() {
   if (listening) return
@@ -24,11 +26,21 @@ function listen() {
 function nudge() {
   // A finger down, a page still gliding or a keyboard up: wait it out.
   if (touching || typing() || Date.now() - lastScroll < STILL) { timer = window.setTimeout(nudge, STILL); return }
+  const root = document.documentElement
   const x = window.scrollX, y = window.scrollY
+  const put = (top: number) => window.scrollTo({ left: x, top, behavior: "instant" })
+  // A page shorter than the screen can't scroll: give it two pixels to do it in.
+  const short = root.scrollHeight <= window.innerHeight + 1
+  const before = root.style.minHeight
+  if (short) root.style.minHeight = `${window.innerHeight + 2}px`
   // At the very foot there is no pixel further down to go.
-  const foot = y + window.innerHeight >= document.documentElement.scrollHeight - 1
-  window.scrollTo({ left: x, top: foot ? y - 1 : y + 1, behavior: "instant" })
-  requestAnimationFrame(() => window.scrollTo({ left: x, top: y, behavior: "instant" }))
+  const to = !short && y + window.innerHeight >= root.scrollHeight - 1 ? y - 1 : y + 1
+  put(to)
+  requestAnimationFrame(() => {
+    // Moved since, by a thumb or by Back finding its place: leave it there.
+    if (Math.abs(window.scrollY - to) < 1) put(y)
+    if (short) root.style.minHeight = before
+  })
 }
 
 /** Call after moving the page by hand, or swapping what is on it. Calls close together make one nudge. */
@@ -51,5 +63,5 @@ export function watchPageHeight() {
     settlePinned()
   })
   observer.observe(document.body)
-  return () => { observer.disconnect(); window.clearTimeout(timer) }
+  return () => observer.disconnect()
 }
