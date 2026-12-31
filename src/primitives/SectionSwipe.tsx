@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { ArrowLeft } from "pixelarticons/react"
+import { settlePinned } from "./pinned"
 import type { TabBarTab } from "./TabBar"
 
 /**
@@ -175,7 +176,7 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
       const speed = span > 0 ? (last.x - first.x) / span : 0
       const go = Math.abs(dx) > window.innerWidth * 0.25 || (Math.abs(speed) > FLICK && Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > LOCK * 2)
       const aim = aimOf(dx)
-      if (!go || aim === null) { place("", still() ? "none" : SPRING); hideBand(still() ? "none" : SPRING); return }
+      if (!go || aim === null) { place("", still() ? "none" : SPRING); hideBand(still() ? "none" : SPRING); settlePinned(); return }
 
       const leave = () => {
         // Which way the page arrives from: the side the thumb pushed toward.
@@ -184,7 +185,7 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
         window.setTimeout(() => { delete root.dataset.swipeArrive }, 600)
         if (aim === "back") onBack()
         else onNavigate(sections[aim].to)
-        requestAnimationFrame(() => requestAnimationFrame(reset))
+        requestAnimationFrame(() => requestAnimationFrame(() => { reset(); settlePinned() }))
       }
       if (still()) { leave(); return }
       const b = band(); if (b) b.dataset.ready = "true"
@@ -195,7 +196,7 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
     }
 
     const onCancel = () => {
-      if (drag?.mode) place("", still() ? "none" : SPRING)
+      if (drag?.mode) { place("", still() ? "none" : SPRING); settlePinned() }
       drag = null
       hideBand()
     }
@@ -261,7 +262,8 @@ export function SwipeBand({ sections }: { sections: TabBarTab[] }) {
  */
 export function useScrollToTop(pathname: string, isBack = false) {
   useEffect(() => {
-    if (isBack || typeof window === "undefined") return
-    window.scrollTo(0, 0)
+    if (typeof window === "undefined") return
+    if (!isBack) window.scrollTo(0, 0)
+    settlePinned()
   }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
 }
