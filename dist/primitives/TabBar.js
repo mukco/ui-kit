@@ -2,6 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "pixelarticons/react";
 import { Skin } from "./Pixel";
+import { watchPageHeight } from "./pinned";
 import { fitTabs, moreSections, shownTabs } from "./tabFit";
 const under = (pathname, m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`));
 const same = (a, b) => !!a && a.room === b.room && a.gap === b.gap && a.moreWidth === b.moreWidth &&
@@ -59,6 +60,7 @@ export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, o
         };
     }, [measure]);
     useEffect(() => setOpen(false), [pathname]);
+    useEffect(watchPageHeight, []);
     useEffect(() => {
         if (!open)
             return;

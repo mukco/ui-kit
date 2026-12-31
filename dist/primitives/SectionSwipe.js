@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect } from "react";
 import { ArrowLeft } from "pixelarticons/react";
+import { settlePinned } from "./pinned";
 /**
  * Family Hub's sideways swipe (its web/src/shell/useAppSwipe.ts), for the
  * sports apps: swipe left or right to walk to the next or previous section —
@@ -179,6 +180,7 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
             if (!go || aim === null) {
                 place("", still() ? "none" : SPRING);
                 hideBand(still() ? "none" : SPRING);
+                settlePinned();
                 return;
             }
             const leave = () => {
@@ -190,7 +192,7 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
                     onBack();
                 else
                     onNavigate(sections[aim].to);
-                requestAnimationFrame(() => requestAnimationFrame(reset));
+                requestAnimationFrame(() => requestAnimationFrame(() => { reset(); settlePinned(); }));
             };
             if (still()) {
                 leave();
@@ -205,8 +207,10 @@ export function useSectionSwipe({ sections, pathname, onNavigate, onBack, enable
             window.setTimeout(leave, 200);
         };
         const onCancel = () => {
-            if (drag?.mode)
+            if (drag?.mode) {
                 place("", still() ? "none" : SPRING);
+                settlePinned();
+            }
             drag = null;
             hideBand();
         };
@@ -262,8 +266,10 @@ export function SwipeBand({ sections }) {
  */
 export function useScrollToTop(pathname, isBack = false) {
     useEffect(() => {
-        if (isBack || typeof window === "undefined")
+        if (typeof window === "undefined")
             return;
-        window.scrollTo(0, 0);
+        if (!isBack)
+            window.scrollTo(0, 0);
+        settlePinned();
     }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 }

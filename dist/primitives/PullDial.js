@@ -2,6 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ArrowBigDown, Home, Reload } from "pixelarticons/react";
+import { settlePinned } from "./pinned";
 /* Finger travel, in px, to each stage — Family Hub's numbers after tuning on
    a real phone (2026-10-04). A short pull refreshes; pulled on past that,
    letting go goes home. At 110 / 240 a scroll back to the top that ran on a
@@ -55,9 +56,6 @@ export function PullDial({ onRefresh, onHome, enabled = true, canRefresh = true,
         let startX = 0;
         let stage = "pull";
         let busy = false;
-        let nudge = 0;
-        let lastScroll = 0;
-        const onScroll = () => { lastScroll = Date.now(); };
         const el = () => dial.current;
         // The page slides down by y and the band behind it opens to exactly that
         // height, so it reads as uncovered rather than drawn on top.
@@ -94,21 +92,6 @@ export function PullDial({ onRefresh, onHome, enabled = true, canRefresh = true,
                 d.classList.add("is-pop");
             }
         };
-        // In the installed app iOS sometimes keeps drawing the pinned bars where
-        // they were before the page moved under them, until the next scroll. A
-        // scroll of a pixel and back, once the page is still, puts them right.
-        const replaceFixed = () => {
-            window.clearTimeout(nudge);
-            nudge = window.setTimeout(function again() {
-                if (Date.now() - lastScroll < 200) {
-                    nudge = window.setTimeout(again, 200);
-                    return;
-                }
-                const x = window.scrollX, y = window.scrollY;
-                window.scrollTo(x, y + 1);
-                requestAnimationFrame(() => window.scrollTo(x, y));
-            }, 300);
-        };
         const hide = () => {
             show(0, still() ? "none" : SETTLE);
             setStage("pull");
@@ -116,7 +99,7 @@ export function PullDial({ onRefresh, onHome, enabled = true, canRefresh = true,
             if (props.current.onSettled)
                 props.current.onSettled();
             else
-                replaceFixed();
+                settlePinned();
         };
         // A box that scrolls on its own and is not at its top: pulling down
         // there scrolls it back up, not the page.
@@ -198,7 +181,6 @@ export function PullDial({ onRefresh, onHome, enabled = true, canRefresh = true,
         // pull itself is the overscroll now.
         if (!keepRubberBand)
             document.documentElement.classList.add("ui-pulldial-on");
-        window.addEventListener("scroll", onScroll, { passive: true });
         window.addEventListener("touchstart", onStart, { passive: true });
         window.addEventListener("touchmove", onMove, { passive: true });
         window.addEventListener("touchend", onEnd, { passive: true });
@@ -206,8 +188,6 @@ export function PullDial({ onRefresh, onHome, enabled = true, canRefresh = true,
         return () => {
             if (!keepRubberBand)
                 document.documentElement.classList.remove("ui-pulldial-on");
-            window.clearTimeout(nudge);
-            window.removeEventListener("scroll", onScroll);
             window.removeEventListener("touchstart", onStart);
             window.removeEventListener("touchmove", onMove);
             window.removeEventListener("touchend", onEnd);
