@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { MoreHorizontal } from "pixelarticons/react"
 import { Skin, type PixelIcon } from "./Pixel"
+import { watchPageHeight } from "./pinned"
 import { fitTabs, moreSections, shownTabs } from "./tabFit"
 
 /**
@@ -119,6 +120,7 @@ export function TabBar({ tabs, pathname, onNavigate, label = "Sections", more, o
   }, [measure])
 
   useEffect(() => setOpen(false), [pathname])
+  useEffect(watchPageHeight, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
